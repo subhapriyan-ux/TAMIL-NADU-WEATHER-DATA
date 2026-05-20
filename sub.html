@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+    <link rel="icon" href="https://static.vecteezy.com/system/resources/previews/026/571/030/non_2x/weather-icon-with-sun-and-cloud-on-transparent-background-free-png.png">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tamil Nadu District Weather Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="theme-default">
+    <div class="app-shell">
+      <header class="app-header glass-card">
+        <div>
+          <h1 id="appTitle">Tamil Nadu Weather Dashboard</h1>
+          <p id="appSubtitle" class="subtitle">District-wise live climate monitoring</p>
+        </div>
+        <div class="header-right">
+          <p id="dateTime" class="date-time" aria-live="polite"></p>
+          <div class="header-actions">
+            <button id="langToggle" class="theme-toggle" aria-label="Toggle language">தமிழ்</button>
+            <button id="themeToggle" class="theme-toggle" aria-label="Toggle dark mode">
+              Dark Mode
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="controls glass-card">
+          <label id="districtLabel" for="districtSelect">Choose District</label>
+          <div class="controls-row">
+            <select id="districtSelect">
+              <option value="">Select a district</option>
+            </select>
+            <button id="fetchBtn" class="primary-btn">Get Weather</button>
+          </div>
+          <small id="tipText">Tip: You can also type district names in Tamil below (beta).</small>
+          <input
+            type="text"
+            id="districtAlias"
+            placeholder="Example: சென்னை / madurai"
+            autocomplete="off"
+          />
+        </section>
+
+        <section id="weatherCard" class="weather-card glass-card hidden" aria-live="polite">
+          <div class="weather-top">
+            <div>
+              <h2 id="districtName">District</h2>
+              <p id="conditionText">Condition</p>
+            </div>
+            <img id="weatherIcon" alt="Weather icon" />
+          </div>
+
+          <p class="temp" id="temperature">--°C</p>
+
+          <div class="metrics">
+            <div class="metric-box">
+              <span id="humidityLabel">Humidity</span>
+              <strong id="humidity">--%</strong>
+            </div>
+            <div class="metric-box">
+              <span id="windLabel">Wind</span>
+              <strong id="windSpeed">-- km/h</strong>
+            </div>
+            <div class="metric-box">
+              <span id="rainLabel">Rain chance</span>
+              <strong id="rainChance">--%</strong>
+            </div>
+            <div class="metric-box">
+              <span id="sunriseLabel">Sunrise</span>
+              <strong id="sunrise">--:--</strong>
+            </div>
+            <div class="metric-box">
+              <span id="sunsetLabel">Sunset</span>
+              <strong id="sunset">--:--</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="insights glass-card">
+          <h3 id="insightsTitle">Extra Insights</h3>
+          <div class="insight-grid">
+            <div>
+              <span id="hottestLabel">Hottest district (sample)</span>
+              <strong id="hottestDistrict">-</strong>
+            </div>
+            <div>
+              <span id="coolestLabel">Coolest district (sample)</span>
+              <strong id="coolestDistrict">-</strong>
+            </div>
+            <div>
+              <span id="alertLabel">Rain alert</span>
+              <strong id="rainAlert">No alert</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="forecast glass-card hidden" id="forecastSection">
+          <h3 id="forecastTitle">5-Day Forecast</h3>
+          <div id="forecastGrid" class="forecast-grid"></div>
+        </section>
+
+        <div id="loader" class="loader hidden" aria-hidden="true"></div>
+        <p id="statusMessage" class="status-message"></p>
+      </main>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
+<style>
+:root {
+  --bg: linear-gradient(120deg, #4e54c8, #8f94fb);
+  --card-bg: rgba(255, 255, 255, 0.2);
+  --text: #f8f9ff;
+  --muted: #dde1ff;
+  --accent: #ffd166;
+  --shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+body.dark {
+  --bg: linear-gradient(120deg, #101522, #1a2233);
+  --card-bg: rgba(13, 20, 33, 0.7);
+  --text: #e7ecff;
+  --muted: #9aabd4;
+  --accent: #89b4ff;
+}
+
+body.theme-sunny {
+  --bg: linear-gradient(130deg, #ff9966, #ff5e62);
+}
+
+body.theme-rainy {
+  --bg: linear-gradient(130deg, #1f4068, #3c6382);
+}
+
+body.theme-cloudy {
+  --bg: linear-gradient(130deg, #636e72, #b2bec3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Poppins", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.4s ease;
+}
+
+.app-shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.glass-card {
+  background: var(--card-bg);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 18px;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow);
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.header-right {
+  text-align: right;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.date-time {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+}
+
+.theme-toggle,
+.primary-btn {
+  border: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.theme-toggle {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: #111827;
+}
+
+main {
+  margin-top: 1rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.controls {
+  padding: 1rem 1.25rem;
+}
+
+.controls label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.controls-row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+select,
+input {
+  width: 100%;
+  padding: 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.9);
+  color: #111827;
+  font-size: 0.95rem;
+}
+
+small {
+  display: block;
+  margin: 0.5rem 0;
+  color: var(--muted);
+}
+
+.weather-card {
+  padding: 1.25rem;
+}
+
+.hidden {
+  display: none;
+}
+
+.weather-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#weatherIcon {
+  width: 72px;
+  height: 72px;
+}
+
+.temp {
+  font-size: 3rem;
+  margin: 0.8rem 0;
+  font-weight: 700;
+}
+
+.metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.metric-box {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  padding: 0.75rem;
+}
+
+.metric-box span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.metric-box strong {
+  font-size: 1.1rem;
+}
+
+.insights {
+  padding: 1rem 1.25rem;
+}
+
+.insight-grid {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.insight-grid div {
+  background: rgba(255, 255, 255, 0.15);
+  padding: 0.8rem;
+  border-radius: 12px;
+}
+
+.insight-grid span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.status-message {
+  min-height: 1.2rem;
+  text-align: center;
+  color: #fff8cc;
+  font-weight: 500;
+}
+
+.forecast {
+  padding: 1rem 1.25rem;
+}
+
+.forecast-grid {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.7rem;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.forecast-box {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 0.8rem;
+  text-align: center;
+}
+
+.forecast-box .forecast-day {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.forecast-box img {
+  width: 46px;
+  height: 46px;
+}
+
+.loader {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 700px) {
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-right {
+    text-align: left;
+    width: 100%;
+  }
+
+  .header-actions {
+    justify-content: flex-start;
+  }
+
+  .controls-row {
+    flex-direction: column;
+  }
+}
+</style>
+<script>
+  alert("WEATHER DATA ANALYSIS")
+</script>
+<script>
+const districts = [
+  "Ariyalur",
+  "Chengalpattu",
+  "Chennai",
+  "Coimbatore",
+  "Cuddalore",
+  "Dharmapuri",
+  "Dindigul",
+  "Erode",
+  "Kallakurichi",
+  "Kancheepuram",
+  "Kanyakumari",
+  "Karur",
+  "Krishnagiri",
+  "Madurai",
+  "Mayiladuthurai",
+  "Nagapattinam",
+  "Namakkal",
+  "Nilgiris",
+  "Perambalur",
+  "Pudukkottai",
+  "Ramanathapuram",
+  "Ranipet",
+  "Salem",
+  "Sivaganga",
+  "Tenkasi",
+  "Thanjavur",
+  "Theni",
+  "Thoothukudi",
+  "Tiruchirappalli",
+  "Tirunelveli",
+  "Tirupathur",
+  "Tiruppur",
+  "Tiruvallur",
+  "Tiruvannamalai",
+  "Tiruvarur",
+  "Vellore",
+  "Viluppuram",
+  "Virudhunagar"
+];
+
+const districtWeatherData = {
+  Ariyalur: { temp: 34, condition: "Sunny", humidity: 58, wind: 13, rainChance: 18 },
+  Chengalpattu: { temp: 33, condition: "Partly Cloudy", humidity: 67, wind: 16, rainChance: 30 },
+  Chennai: { temp: 32, condition: "Sunny", humidity: 65, wind: 14, rainChance: 20 },
+  Coimbatore: { temp: 30, condition: "Cloudy", humidity: 62, wind: 12, rainChance: 28 },
+  Cuddalore: { temp: 31, condition: "Cloudy", humidity: 74, wind: 18, rainChance: 45 },
+  Dharmapuri: { temp: 33, condition: "Sunny", humidity: 55, wind: 11, rainChance: 16 },
+  Dindigul: { temp: 31, condition: "Partly Cloudy", humidity: 61, wind: 10, rainChance: 26 },
+  Erode: { temp: 34, condition: "Sunny", humidity: 52, wind: 13, rainChance: 14 },
+  Kallakurichi: { temp: 33, condition: "Cloudy", humidity: 64, wind: 12, rainChance: 32 },
+  Kancheepuram: { temp: 32, condition: "Partly Cloudy", humidity: 66, wind: 15, rainChance: 29 },
+  Kanyakumari: { temp: 29, condition: "Rain", humidity: 81, wind: 22, rainChance: 72 },
+  Karur: { temp: 35, condition: "Sunny", humidity: 50, wind: 11, rainChance: 12 },
+  Krishnagiri: { temp: 31, condition: "Partly Cloudy", humidity: 59, wind: 10, rainChance: 24 },
+  Madurai: { temp: 36, condition: "Sunny", humidity: 54, wind: 12, rainChance: 15 },
+  Mayiladuthurai: { temp: 31, condition: "Cloudy", humidity: 76, wind: 17, rainChance: 48 },
+  Nagapattinam: { temp: 30, condition: "Rain", humidity: 83, wind: 21, rainChance: 78 },
+  Namakkal: { temp: 33, condition: "Sunny", humidity: 56, wind: 12, rainChance: 17 },
+  Nilgiris: { temp: 22, condition: "Mist", humidity: 88, wind: 9, rainChance: 55 },
+  Perambalur: { temp: 34, condition: "Sunny", humidity: 57, wind: 12, rainChance: 19 },
+  Pudukkottai: { temp: 33, condition: "Partly Cloudy", humidity: 63, wind: 13, rainChance: 27 },
+  Ramanathapuram: { temp: 32, condition: "Sunny", humidity: 60, wind: 19, rainChance: 21 },
+  Ranipet: { temp: 32, condition: "Cloudy", humidity: 65, wind: 14, rainChance: 31 },
+  Salem: { temp: 34, condition: "Sunny", humidity: 55, wind: 12, rainChance: 16 },
+  Sivaganga: { temp: 35, condition: "Sunny", humidity: 53, wind: 11, rainChance: 14 },
+  Tenkasi: { temp: 30, condition: "Rain", humidity: 79, wind: 16, rainChance: 70 },
+  Thanjavur: { temp: 32, condition: "Partly Cloudy", humidity: 68, wind: 14, rainChance: 34 },
+  Theni: { temp: 31, condition: "Cloudy", humidity: 64, wind: 11, rainChance: 33 },
+  Thoothukudi: { temp: 32, condition: "Sunny", humidity: 61, wind: 20, rainChance: 22 },
+  Tiruchirappalli: { temp: 35, condition: "Sunny", humidity: 54, wind: 13, rainChance: 15 },
+  Tirunelveli: { temp: 33, condition: "Partly Cloudy", humidity: 60, wind: 15, rainChance: 25 },
+  Tirupathur: { temp: 30, condition: "Cloudy", humidity: 67, wind: 10, rainChance: 36 },
+  Tiruppur: { temp: 31, condition: "Sunny", humidity: 57, wind: 11, rainChance: 18 },
+  Tiruvallur: { temp: 32, condition: "Partly Cloudy", humidity: 66, wind: 15, rainChance: 30 },
+  Tiruvannamalai: { temp: 34, condition: "Sunny", humidity: 56, wind: 12, rainChance: 17 },
+  Tiruvarur: { temp: 31, condition: "Cloudy", humidity: 75, wind: 16, rainChance: 46 },
+  Vellore: { temp: 32, condition: "Partly Cloudy", humidity: 63, wind: 13, rainChance: 28 },
+  Viluppuram: { temp: 33, condition: "Sunny", humidity: 59, wind: 12, rainChance: 20 },
+  Virudhunagar: { temp: 35, condition: "Sunny", humidity: 52, wind: 11, rainChance: 13 }
+};
+
+const tamilAliases = {
+  சென்னை: "Chennai",
+  கோயம்புத்தூர்: "Coimbatore",
+  மதுரை: "Madurai",
+  சேலம்: "Salem",
+  திருச்சி: "Tiruchirappalli",
+  ஈரோடு: "Erode",
+  திருநெல்வேலி: "Tirunelveli"
+};
+
+const districtSelect = document.getElementById("districtSelect");
+const districtAliasInput = document.getElementById("districtAlias");
+const fetchBtn = document.getElementById("fetchBtn");
+const weatherCard = document.getElementById("weatherCard");
+const districtNameEl = document.getElementById("districtName");
+const conditionTextEl = document.getElementById("conditionText");
+const temperatureEl = document.getElementById("temperature");
+const humidityEl = document.getElementById("humidity");
+const windSpeedEl = document.getElementById("windSpeed");
+const rainChanceEl = document.getElementById("rainChance");
+const statusMessage = document.getElementById("statusMessage");
+const dateTimeEl = document.getElementById("dateTime");
+const themeToggle = document.getElementById("themeToggle");
+const langToggle = document.getElementById("langToggle");
+const loader = document.getElementById("loader");
+const forecastSection = document.getElementById("forecastSection");
+const forecastGrid = document.getElementById("forecastGrid");
+const hottestDistrictEl = document.getElementById("hottestDistrict");
+const coolestDistrictEl = document.getElementById("coolestDistrict");
+const rainAlertEl = document.getElementById("rainAlert");
+const sunriseEl = document.getElementById("sunrise");
+const sunsetEl = document.getElementById("sunset");
+const weatherIconEl = document.getElementById("weatherIcon");
+
+let currentTheme = localStorage.getItem("themeMode") || "light";
+let currentLanguage = localStorage.getItem("languageMode") || "en";
+const weatherHistory = {};
+
+const translations = {
+  en: {
+    appTitle: "Tamil Nadu Weather Dashboard",
+    appSubtitle: "District-wise static weather monitoring",
+    districtLabel: "Choose District",
+    selectDefault: "Select a district",
+    fetchBtn: "Get Weather",
+    tipText: "Tip: You can also type district names in Tamil below.",
+    aliasPlaceholder: "Example: சென்னை / madurai",
+    humidityLabel: "Humidity",
+    windLabel: "Wind",
+    rainLabel: "Rain chance",
+    sunriseLabel: "Sunrise",
+    sunsetLabel: "Sunset",
+    insightsTitle: "Extra Insights",
+    hottestLabel: "Hottest district",
+    coolestLabel: "Coolest district",
+    alertLabel: "Rain alert",
+    forecastTitle: "20-Day Forecast",
+    dark: "Dark Mode",
+    light: "Light Mode",
+    lang: "தமிழ்",
+    noAlert: "No immediate alert",
+    highRain: "High rain possibility",
+    comparePrompt: "Check more districts to compare",
+    invalidDistrict: "Please choose or type a valid Tamil Nadu district.",
+    loading: "Loading weather...",
+    loaded: "Static weather loaded successfully."
+  },
+  ta: {
+    appTitle: "தமிழ்நாடு வானிலை டாஷ்போர்டு",
+    appSubtitle: "மாவட்ட வாரியான நிலையான வானிலை கண்காணிப்பு",
+    districtLabel: "மாவட்டத்தை தேர்வு செய்யவும்",
+    selectDefault: "மாவட்டத்தை தேர்வு செய்யவும்",
+    fetchBtn: "வானிலை காண்க",
+    tipText: "குறிப்பு: கீழே தமிழில் மாவட்ட பெயரை தட்டச்சு செய்யலாம்.",
+    aliasPlaceholder: "எடுத்துக்காட்டு: சென்னை / madurai",
+    humidityLabel: "ஈரப்பதம்",
+    windLabel: "காற்றின் வேகம்",
+    rainLabel: "மழை வாய்ப்பு",
+    sunriseLabel: "சூரிய உதயம்",
+    sunsetLabel: "சூரிய அஸ்தமனம்",
+    insightsTitle: "கூடுதல் தகவல்கள்",
+    hottestLabel: "அதிக வெப்பமான மாவட்டம்",
+    coolestLabel: "குறைந்த வெப்பமான மாவட்டம்",
+    alertLabel: "மழை எச்சரிக்கை",
+    forecastTitle: "20 நாள் முன்கணிப்பு",
+    dark: "இருண்ட நிலை",
+    light: "ஒளிரும் நிலை",
+    lang: "EN",
+    noAlert: "உடனடி எச்சரிக்கை இல்லை",
+    highRain: "அதிக மழை வாய்ப்பு",
+    comparePrompt: "ஒப்பிட மேலும் மாவட்டங்களை பார்க்கவும்",
+    invalidDistrict: "செல்லுபடியாகும் மாவட்டத்தை தேர்வு செய்யவும்.",
+    loading: "வானிலை ஏற்றப்படுகிறது...",
+    loaded: "வானிலை வெற்றிகரமாக ஏற்றப்பட்டது."
+  }
+};
+
+function t(key) {
+  return translations[currentLanguage][key];
+}
+
+function fillDistricts() {
+  districtSelect.innerHTML = "";
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = t("selectDefault");
+  districtSelect.appendChild(defaultOption);
+
+  districts.forEach((district) => {
+    const option = document.createElement("option");
+    option.value = district;
+    option.textContent = district;
+    districtSelect.appendChild(option);
+  });
+}
+
+function updateStaticText() {
+  document.getElementById("appTitle").textContent = t("appTitle");
+  document.getElementById("appSubtitle").textContent = t("appSubtitle");
+  document.getElementById("districtLabel").textContent = t("districtLabel");
+  document.getElementById("fetchBtn").textContent = t("fetchBtn");
+  document.getElementById("tipText").textContent = t("tipText");
+  document.getElementById("districtAlias").placeholder = t("aliasPlaceholder");
+  document.getElementById("humidityLabel").textContent = t("humidityLabel");
+  document.getElementById("windLabel").textContent = t("windLabel");
+  document.getElementById("rainLabel").textContent = t("rainLabel");
+  document.getElementById("sunriseLabel").textContent = t("sunriseLabel");
+  document.getElementById("sunsetLabel").textContent = t("sunsetLabel");
+  document.getElementById("insightsTitle").textContent = t("insightsTitle");
+  document.getElementById("hottestLabel").textContent = t("hottestLabel");
+  document.getElementById("coolestLabel").textContent = t("coolestLabel");
+  document.getElementById("alertLabel").textContent = t("alertLabel");
+  document.getElementById("forecastTitle").textContent = t("forecastTitle");
+  langToggle.textContent = t("lang");
+  fillDistricts();
+}
+
+function updateDateTime() {
+  const now = new Date();
+  dateTimeEl.textContent = now.toLocaleString("en-IN", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function setDarkMode(mode) {
+  if (mode === "dark") {
+    document.body.classList.add("dark");
+    themeToggle.textContent = t("light");
+  } else {
+    document.body.classList.remove("dark");
+    themeToggle.textContent = t("dark");
+  }
+  localStorage.setItem("themeMode", mode);
+  currentTheme = mode;
+}
+
+function applyWeatherTheme(condition) {
+  document.body.classList.remove("theme-sunny", "theme-rainy", "theme-cloudy", "theme-default");
+  const lower = condition.toLowerCase();
+
+  if (lower.includes("rain")) {
+    document.body.classList.add("theme-rainy");
+  } else if (lower.includes("cloud") || lower.includes("mist")) {
+    document.body.classList.add("theme-cloudy");
+  } else if (lower.includes("sun") || lower.includes("clear")) {
+    document.body.classList.add("theme-sunny");
+  } else {
+    document.body.classList.add("theme-default");
+  }
+}
+
+function getWeatherIcon(condition) {
+  const map = {
+    Sunny: "01d",
+    "Partly Cloudy": "02d",
+    Cloudy: "03d",
+    Rain: "10d",
+    Mist: "50d"
+  };
+  return map[condition] || "01d";
+}
+
+function resolveDistrictInput() {
+  const selected = districtSelect.value.trim();
+  if (selected) return selected;
+
+  const alias = districtAliasInput.value.trim();
+  if (!alias) return "";
+
+  const direct = districts.find((d) => d.toLowerCase() === alias.toLowerCase());
+  if (direct) return direct;
+
+  if (tamilAliases[alias]) return tamilAliases[alias];
+  return "";
+}
+
+function estimateSunTimes(temp) {
+  // Simple static style times for demo
+  if (temp >= 34) return { sunrise: "05:48 AM", sunset: "06:24 PM" };
+  if (temp >= 30) return { sunrise: "05:52 AM", sunset: "06:20 PM" };
+  return { sunrise: "05:58 AM", sunset: "06:14 PM" };
+}
+
+function generate20DayForecast(baseTemp, baseRainChance, baseCondition) {
+  const forecast = [];
+  for (let i = 1; i <= 20; i++) {
+    const tempVariation = Math.floor(Math.random() * 5) - 2;
+    const rainVariation = Math.floor(Math.random() * 21) - 10;
+
+    const temp = baseTemp + tempVariation;
+    const rainChance = Math.min(100, Math.max(0, baseRainChance + rainVariation));
+
+    let condition = baseCondition;
+    if (rainChance > 65) condition = "Rain";
+    else if (rainChance > 40) condition = "Cloudy";
+    else if (rainChance > 25) condition = "Partly Cloudy";
+    else condition = "Sunny";
+
+    const date = new Date();
+    date.setDate(date.getDate() + i);
+
+    forecast.push({
+      day: date.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" }),
+      temp,
+      condition,
+      rainChance
+    });
+  }
+  return forecast;
+}
+
+function renderForecast(items) {
+  forecastGrid.innerHTML = "";
+  items.forEach((item) => {
+    const icon = getWeatherIcon(item.condition);
+    const card = document.createElement("div");
+    card.className = "forecast-box";
+    card.innerHTML = `
+      <span class="forecast-day">${item.day}</span>
+      <img src="https://openweathermap.org/img/wn/${icon}.png" alt="${item.condition}" />
+      <strong>${item.temp}°C</strong>
+      <p>${item.condition}</p>
+      <small>Rain: ${item.rainChance}%</small>
+    `;
+    forecastGrid.appendChild(card);
+  });
+  forecastSection.classList.remove("hidden");
+}
+
+function updateInsights(currentDistrict, currentTemp, currentRainChance) {
+  const entries = Object.entries(weatherHistory);
+  if (entries.length <= 1) {
+    hottestDistrictEl.textContent = `${currentDistrict} (${currentTemp}°C)`;
+    coolestDistrictEl.textContent = t("comparePrompt");
+  } else {
+    entries.sort((a, b) => b[1].temperature - a[1].temperature);
+    const hottest = entries[0];
+    const coolest = entries[entries.length - 1];
+    hottestDistrictEl.textContent = `${hottest[0]} (${hottest[1].temperature}°C)`;
+    coolestDistrictEl.textContent = `${coolest[0]} (${coolest[1].temperature}°C)`;
+  }
+  rainAlertEl.textContent = currentRainChance >= 70 ? t("highRain") : t("noAlert");
+}
+
+function showStaticWeather(district) {
+  const data = districtWeatherData[district];
+  if (!data) {
+    statusMessage.textContent = t("invalidDistrict");
+    return;
+  }
+
+  statusMessage.textContent = t("loading");
+  loader.classList.remove("hidden");
+
+  setTimeout(() => {
+    districtNameEl.textContent = district;
+    conditionTextEl.textContent = data.condition;
+    temperatureEl.textContent = `${data.temp}°C`;
+    humidityEl.textContent = `${data.humidity}%`;
+    windSpeedEl.textContent = `${data.wind} km/h`;
+    rainChanceEl.textContent = `${data.rainChance}%`;
+
+    const sun = estimateSunTimes(data.temp);
+    sunriseEl.textContent = sun.sunrise;
+    sunsetEl.textContent = sun.sunset;
+
+    const icon = getWeatherIcon(data.condition);
+    weatherIconEl.src = `https://openweathermap.org/img/wn/${icon}@2x.png`;
+    weatherIconEl.alt = data.condition;
+
+    weatherCard.classList.remove("hidden");
+    applyWeatherTheme(data.condition);
+
+    const forecast20 = generate20DayForecast(data.temp, data.rainChance, data.condition);
+    renderForecast(forecast20);
+
+    weatherHistory[district] = { temperature: data.temp, rainChance: data.rainChance };
+    updateInsights(district, data.temp, data.rainChance);
+
+    statusMessage.textContent = t("loaded");
+    loader.classList.add("hidden");
+  }, 450);
+}
+
+fillDistricts();
+updateStaticText();
+updateDateTime();
+setDarkMode(currentTheme);
+setInterval(updateDateTime, 1000);
+
+fetchBtn.addEventListener("click", () => {
+  const district = resolveDistrictInput();
+  showStaticWeather(district);
+});
+
+
+districtAliasInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    const district = resolveDistrictInput();
+    showStaticWeather(district);
+  }
+});
+
+themeToggle.addEventListener("click", () => {
+  setDarkMode(currentTheme === "dark" ? "light" : "dark");
+});
+
+langToggle.addEventListener("click", () => {
+  currentLanguage = currentLanguage === "en" ? "ta" : "en";
+  localStorage.setItem("languageMode", currentLanguage);
+  updateStaticText();
+  setDarkMode(currentTheme);
+});
+</script>
